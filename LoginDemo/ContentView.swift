@@ -1,132 +1,130 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var viewModel = LoginViewModel()
+    @StateObject private var viewModel: LoginViewModel
+
+    init(viewModel: LoginViewModel = LoginViewModel()) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                VStack(spacing: 8) {
-                    Image(systemName: "person.crop.circle.badge.checkmark")
-                        .font(.system(size: 72))
-                        .foregroundStyle(.blue)
-
-                    Text("Welcome back")
-                        .font(.largeTitle.bold())
-
-                    Text("Sign in to continue")
-                        .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 24) {
+                    header
+                    form
+                    statusSection
+                    Spacer(minLength: 0)
                 }
-                .padding(.top, 32)
+                .padding(24)
+            }
+            .navigationTitle("Login")
+        }
+    }
 
-                VStack(spacing: 16) {
-                    TextField("Email", text: $viewModel.email)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding()
-                        .background(Color(.secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+    private var header: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "person.crop.circle.badge.checkmark")
+                .font(.system(size: 72))
+                .foregroundStyle(.blue)
 
-                    HStack {
-                        Group {
-                            if viewModel.isPasswordVisible {
-                                TextField("Password", text: $viewModel.password)
-                            } else {
-                                SecureField("Password", text: $viewModel.password)
-                            }
-                        }
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+            Text("Welcome back")
+                .font(.largeTitle.bold())
 
-                        Button(viewModel.isPasswordVisible ? "Hide" : "Show") {
-                            viewModel.isPasswordVisible.toggle()
-                        }
-                        .font(.callout.weight(.semibold))
-                    }
+            Text("Use user@example.com / password123")
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 32)
+    }
+
+    private var form: some View {
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Email", text: $viewModel.email)
+                    .keyboardType(.emailAddress)
+                    .textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                     .padding()
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
 
-                if let errorMessage = viewModel.errorMessage {
-                    Text(errorMessage)
+                if let emailError = viewModel.emailError {
+                    Text(emailError)
                         .font(.footnote)
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            }
 
-                Button {
-                    Task {
-                        await viewModel.signIn()
-                    }
-                } label: {
-                    HStack {
-                        if viewModel.isLoading {
-                            ProgressView()
-                                .tint(.white)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Group {
+                        if viewModel.isPasswordVisible {
+                            TextField("Password", text: $viewModel.password)
+                        } else {
+                            SecureField("Password", text: $viewModel.password)
                         }
-
-                        Text(viewModel.isLoading ? "Signing In..." : "Sign In")
-                            .fontWeight(.semibold)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(viewModel.isLoading ? Color.gray : Color.blue)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                .disabled(viewModel.isLoading)
+                    .textContentType(.password)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
 
-                if viewModel.isLoggedIn {
-                    Label("Login successful", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                    Button(viewModel.isPasswordVisible ? "Hide" : "Show") {
+                        viewModel.isPasswordVisible.toggle()
+                    }
+                    .font(.callout.weight(.semibold))
+                }
+                .padding()
+                .background(Color(.secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                if let passwordError = viewModel.passwordError {
+                    Text(passwordError)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                Spacer()
             }
-            .padding(24)
-            .navigationTitle("Login")
+
+            Button {
+                Task {
+                    await viewModel.signIn()
+                }
+            } label: {
+                HStack {
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .tint(.white)
+                    }
+
+                    Text(viewModel.isLoading ? "Signing In..." : "Sign In")
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(viewModel.isLoading ? Color.gray : Color.blue)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .disabled(viewModel.isLoading)
         }
     }
-}
 
-@MainActor
-final class LoginViewModel: ObservableObject {
-    @Published var email = ""
-    @Published var password = ""
-    @Published var isPasswordVisible = false
-    @Published var isLoading = false
-    @Published var isLoggedIn = false
-    @Published var errorMessage: String?
-
-    func signIn() async {
-        errorMessage = nil
-        isLoggedIn = false
-
-        guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "Email is required."
-            return
+    @ViewBuilder
+    private var statusSection: some View {
+        if let authError = viewModel.authError {
+            Text(authError)
+                .font(.footnote)
+                .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
 
-        guard email.contains("@"), email.contains(".") else {
-            errorMessage = "Enter a valid email address."
-            return
+        if viewModel.isLoggedIn {
+            Label("Login successful", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-
-        guard password.count >= 6 else {
-            errorMessage = "Password must be at least 6 characters."
-            return
-        }
-
-        isLoading = true
-
-        // Simulate a simple network request for demo purposes.
-        try? await Task.sleep(for: .seconds(1))
-
-        isLoading = false
-        isLoggedIn = true
     }
 }
 
